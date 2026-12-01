@@ -1,0 +1,34 @@
+name: live-check
+
+# Test na ZYWYM zrodle (API panstwowe / UE). Uruchamiany po kazdym pushu na main
+# i recznie. Sprawdza, czy connector faktycznie dziala z prawdziwym API.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm ci
+      - run: npm run build
+      - name: Smoke na zywym API
+        run: |
+          set +e
+          node test/smoke.mjs > smoke.log 2>&1
+          kod=$?
+          cat smoke.log
+          # Wynik jako adnotacja (czytelna przez API check-runs, bez pobierania logow)
+          tresc=$(tail -c 60000 smoke.log | sed -e 's/%/%25/g' | sed -e ':a;N;$!ba;s/\n/%0A/g')
+          if [ "$kod" -eq 0 ]; then echo "::notice title=live-check PASS::$tresc"; else echo "::error title=live-check FAIL ($kod)::$tresc"; fi
+          exit "$kod"
