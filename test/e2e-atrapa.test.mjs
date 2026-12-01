@@ -45,6 +45,7 @@ const eli = (sciezka) => {
   const hit = FIXTURES[sciezka];
   if (!hit) return [404, "text/plain;charset=UTF-8", "Act not found"];
   if (hit.json !== undefined) return [200, "application/json", JSON.stringify(hit.json)];
+  if (hit.pdf !== undefined) return [200, "application/pdf", Buffer.from(hit.pdf)];
   return [200, "text/html", hit.text];
 };
 

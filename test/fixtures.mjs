@@ -25,7 +25,116 @@ function padTo(chars) {
     return unit.repeat(Math.ceil(chars / unit.length));
 }
 
+// Minimalny PDF z warstwa tekstowa (Helvetica, ASCII) - zeby test ekstrakcji z PDF
+// szedl przez prawdziwy parser (unpdf/pdf.js), a nie przez atrape parsera.
+export function makePdf(pages) {
+    const objs = [];
+    const add = (body) => { objs.push(body); return objs.length; };
+    const catalog = add(null);
+    const pagesObj = add(null);
+    const font = add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>");
+    const kids = [];
+    for (const lines of pages) {
+        const esc = (t) => t.replace(/[\\()]/g, (c) => "\\" + c);
+        const stream =
+            "BT /F1 10 Tf 12 TL 40 800 Td " +
+            lines.map((l) => `(${esc(l)}) Tj T*`).join(" ") +
+            " ET";
+        const content = add(`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);
+        kids.push(add(
+            `<< /Type /Page /Parent ${pagesObj} 0 R /MediaBox [0 0 595 842] ` +
+            `/Resources << /Font << /F1 ${font} 0 R >> >> /Contents ${content} 0 R >>`,
+        ));
+    }
+    objs[catalog - 1] = `<< /Type /Catalog /Pages ${pagesObj} 0 R >>`;
+    objs[pagesObj - 1] = `<< /Type /Pages /Kids [${kids.map((k) => `${k} 0 R`).join(" ")}] /Count ${kids.length} >>`;
+    let out = "%PDF-1.4\n";
+    const offsets = [];
+    objs.forEach((body, i) => {
+        offsets.push(out.length);
+        out += `${i + 1} 0 obj\n${body}\nendobj\n`;
+    });
+    const xref = out.length;
+    out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n`;
+    for (const o of offsets) out += `${String(o).padStart(10, "0")} 00000 n \n`;
+    out += `trailer\n<< /Size ${objs.length + 1} /Root ${catalog} 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+    return new TextEncoder().encode(out);
+}
+
+const ART_86_JEDNOLITY =
+    "Art. 86. 1. W zakresie, w jakim towary i uslugi sa wykorzystywane do wykonywania " +
+    "czynnosci opodatkowanych, podatnikowi przysluguje prawo do obnizenia kwoty podatku.";
+
 export const FIXTURES = {
+    // Ustawa o VAT (przyciete): HTML jest (tekst ogloszony 2004), tekst jednolity tylko w PDF.
+    "/acts/DU/2004/535": {
+        json: {
+            address: "WDU20040540535",
+            ELI: "DU/2004/535",
+            displayAddress: "Dz.U. 2004 nr 54 poz. 535",
+            title: "Ustawa z dnia 11 marca 2004 r. o podatku od towarow i uslug",
+            type: "Ustawa",
+            publisher: "DU",
+            year: 2004,
+            pos: 535,
+            promulgation: "2004-04-05",
+            status: "akt posiada tekst jednolity",
+            inForce: "IN_FORCE",
+            textHTML: true,
+            textPDF: true,
+            references: {
+                // celowo NIE od najnowszego - kod ma sortowac sam
+                "Inf. o tekscie jednolitym": [{ id: "DU/2025/775" }, { id: "DU/2026/1263" }],
+            },
+        },
+    },
+    "/acts/DU/2004/535/text.html": {
+        text: "<html><body><p>Art. 86. 1. Brzmienie z 2004 roku.</p></body></html>",
+    },
+    // Obwieszczenie z tekstem jednolitym 2026: tylko PDF (zgloszony przypadek), z nowelizacja po nim.
+    "/acts/DU/2026/1263": {
+        json: {
+            address: "WDU20260001263",
+            ELI: "DU/2026/1263",
+            displayAddress: "Dz.U. 2026 poz. 1263",
+            title:
+                "Obwieszczenie Marszalka Sejmu z dnia 1 wrzesnia 2026 r. w sprawie " +
+                "ogloszenia jednolitego tekstu ustawy o podatku od towarow i uslug",
+            type: "Obwieszczenie",
+            publisher: "DU",
+            year: 2026,
+            pos: 1263,
+            promulgation: "2026-09-28",
+            status: "obowiazujacy",
+            inForce: "IN_FORCE",
+            textHTML: false,
+            textPDF: true,
+            texts: [
+                { fileName: "D20261263.pdf", type: "O" },
+                { fileName: "D20261263L.pdf", type: "T" },
+            ],
+            references: {
+                "Nowelizacje po tekscie jednolitym": [{ id: "DU/2026/1446", date: "2026-10-08" }],
+                "Tekst jednolity dla aktu": [{ id: "DU/2004/535" }],
+            },
+        },
+    },
+    "/acts/DU/2026/1263/text.pdf": {
+        pdf: makePdf([
+            [
+                "DZIENNIK USTAW",
+                "Poz. 1263",
+                "Art. 85. Odeslanie: o ktorym mowa w art. 86. ust. 1.",
+            ],
+            [
+                "Dziennik Ustaw - 2 - Poz. 1263",
+                ART_86_JEDNOLITY.slice(0, 80),
+                ART_86_JEDNOLITY.slice(80),
+                "Art. 88. 1. Obnizenia kwoty podatku nie stosuje sie.",
+            ],
+        ]),
+    },
+
     // Akt bazowy: HTML JEST, ale to brzmienie z 1964 r., i istnieje nowszy tekst jednolity.
     "/acts/DU/1964/93": {
         json: {
@@ -175,7 +284,7 @@ export const FIXTURES = {
     "/acts/DU/2000/999/text.html": { text: "" },
 };
 
-export const MARKERS = { ART_118_JEDNOLITY, ART_118_OGLOSZONY };
+export const MARKERS = { ART_118_JEDNOLITY, ART_118_OGLOSZONY, ART_86_JEDNOLITY };
 
 const BASE = "https://api.sejm.gov.pl/eli";
 
@@ -184,6 +293,12 @@ globalThis.fetch = async (url) => {
     const hit = FIXTURES[path];
     if (!hit) {
         return new Response("not found", { status: 404, statusText: "Not Found" });
+    }
+    if (hit.pdf !== undefined) {
+        return new Response(hit.pdf, {
+            status: 200,
+            headers: { "content-type": "application/pdf" },
+        });
     }
     if (hit.json !== undefined) {
         return new Response(JSON.stringify(hit.json), {

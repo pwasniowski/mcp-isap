@@ -1,6 +1,6 @@
 {
-  "package_version": "1.3.0",
-  "toolset_sha256": "351a937239fcbfea490a20b879754a0f54545fd9bdca4ace63c7634cfc7dc0ee",
+  "package_version": "1.5.0",
+  "toolset_sha256": "cb108d35a63d3474a562efc021dfe916a5693a37071bfb016280a38741b8fad3",
   "tools": {
     "get_act": {
       "sha256": "17fbb497a20ef78e7bf2f5bb890e7d76d7d8f77876a670cfe38672a3b848eb28",
@@ -28,7 +28,7 @@
       }
     },
     "get_act_text": {
-      "sha256": "367a38a994ca6373962be61fd92441aab14b44742e2d8c16d49d2418915999d5",
+      "sha256": "ebb5940fa3165d04e73de20bfc2fdd9f97bc43fb0ee3e55723f6358013b3f6d3",
       "descriptor": {
         "annotations": {
           "destructiveHint": false,
@@ -36,12 +36,21 @@
           "openWorldHint": true,
           "readOnlyHint": true
         },
-        "description": "Pobiera tekst aktu, stronami po 5000 znakow czystego tekstu. Odpowiedz konczy sie licznikiem `[paginacja] strona N z M`, a `structuredContent.pagination` ma page/total_pages/has_more - iteruj `page` az has_more=false. Zeby trafic w konkretny przepis bez przewijania, podaj `search_text` (np. 'Art. 118.') - tool zwroci fragment wokol tej frazy. UWAGA: dla aktu bazowego HTML to tekst OGLOSZONY (brzmienie pierwotne), nie stan obowiazujacy - `structuredContent.text_version` to rozroznia. Bledy: `text_unavailable_use_pdf` (akt ma tylko PDF), `not_found` (brak frazy albo aktu), `invalid_eli`.",
+        "description": "Pobiera tekst aktu, stronami po 5000 znakow czystego tekstu. Zrodlo: HTML z Sejm ELI, a gdy akt ma tylko PDF (np. nowsze obwieszczenia z tekstem jednolitym) - tekst wyodrebniony z PDF (`structuredContent.text_format`). Odpowiedz konczy sie licznikiem `[paginacja] strona N z M`, a `structuredContent.pagination` ma page/total_pages/has_more - iteruj `page` az has_more=false. Zeby trafic w konkretny przepis bez przewijania, podaj `search_text` (np. 'Art. 86.') - tool zwroci fragment wokol tej frazy. UWAGA: dla aktu bazowego tekst to tekst OGLOSZONY (brzmienie pierwotne), nie stan obowiazujacy - `structuredContent.text_version` to rozroznia. Po brzmienie aktualne podaj `latest_consolidated: true` (tool przejdzie do najnowszego tekstu jednolitego) albo ELI obwieszczenia z `consolidated_text_eli`. Bledy: `text_unavailable_use_pdf` (nie udalo sie odczytac tekstu ani z HTML, ani z PDF), `not_found` (brak frazy albo aktu), `invalid_eli`.",
         "inputSchema": {
           "properties": {
             "eli": {
               "description": "ELI aktu, np. 'DU/2018/1000'.",
               "type": "string"
+            },
+            "latest_consolidated": {
+              "description": "true = jesli akt ma tekst jednolity, zwroc tekst NAJNOWSZEGO obwieszczenia z tekstem jednolitym zamiast tekstu ogloszonego aktu bazowego. Domyslnie false.",
+              "type": "boolean"
+            },
+            "occurrence": {
+              "description": "Ktore trafienie `search_text` pokazac (od 1). Domyslnie 1. Liczba trafien jest w `structuredContent.search.occurrences`.",
+              "minimum": 1,
+              "type": "number"
             },
             "page": {
               "description": "Numer strony tekstu, liczony od 1 (5000 znakow na strone). Domyslnie 1.",
@@ -49,7 +58,16 @@
               "type": "number"
             },
             "search_text": {
-              "description": "Fraza do znalezienia w tekscie aktu - zwraca fragment wokol pierwszego trafienia zamiast strony (np. 'Art. 118.'). Ma pierwszenstwo przed `page`. Wielkosc liter bez znaczenia, polskie znaki MAJA znaczenie.",
+              "description": "Fraza do znalezienia w tekscie aktu - zwraca fragment wokol trafienia zamiast strony (np. 'Art. 86.'). Ma pierwszenstwo przed `page`. Najpierw szukane z zachowaniem wielkosci liter (zeby 'Art. 86.' trafil w naglowek artykulu, a nie w odeslanie 'art. 86'), potem bez. Odstepy elastyczne, polskie znaki MAJA znaczenie.",
+              "type": "string"
+            },
+            "source": {
+              "description": "'auto' (domyslnie): HTML, gdy jest, inaczej PDF. 'pdf': wymus tekst z PDF (urzedowy PDF Dziennika Ustaw / Monitora Polskiego). 'html': tylko HTML.",
+              "enum": [
+                "auto",
+                "html",
+                "pdf"
+              ],
               "type": "string"
             }
           },
@@ -62,7 +80,7 @@
       }
     },
     "search_acts": {
-      "sha256": "8653de09a983708670993979097ff566305f8fafd0d3f45bc03d71f38df6b281",
+      "sha256": "08e8f95939bb6c6929a4571e704669cdd8cc342e6c793d50fe2e49e58a2a6eb4",
       "descriptor": {
         "annotations": {
           "destructiveHint": false,
@@ -70,9 +88,21 @@
           "openWorldHint": true,
           "readOnlyHint": true
         },
-        "description": "Wyszukiwanie aktow prawa polskiego (Dziennik Ustaw + Monitor Polski) przez oficjalne Sejm ELI API. Pokrycie: 96 000+ aktow od 1918. Filtry: fragment tytulu, rok, publisher (DU/MP), typ aktu, status obowiazywania. Bledy: `upstream_error`.",
+        "description": "Wyszukiwanie aktow prawa polskiego (Dziennik Ustaw + Monitor Polski) przez oficjalne Sejm ELI API. Pokrycie: 96 000+ aktow od 1918. Filtry: fragment tytulu, rok, publisher (DU/MP), typ aktu, status obowiazywania, data ogloszenia. Przy wyszukiwaniu po tytule wyniki sa RANKOWANE: ustawa/akt bazowy na gorze, potem obwieszczenia z tekstem jednolitym, nowelizacje na koncu (albo wcale - `exclude_amendments`). Paginacja: `offset`. Bledy: `upstream_error`, `invalid_args`.",
         "inputSchema": {
           "properties": {
+            "date_from": {
+              "description": "Data ogloszenia OD (YYYY-MM-DD, wlacznie).",
+              "type": "string"
+            },
+            "date_to": {
+              "description": "Data ogloszenia DO (YYYY-MM-DD, wlacznie).",
+              "type": "string"
+            },
+            "exclude_amendments": {
+              "description": "true = pomin akty nowelizujace ('o zmianie ustawy...', 'zmieniajace rozporzadzenie...'). Przydatne, gdy szukasz samej ustawy bazowej i jej tekstow jednolitych.",
+              "type": "boolean"
+            },
             "in_force": {
               "description": "true = tylko obowiazujace akty. Pomin zeby objac wszystkie.",
               "type": "boolean"
@@ -83,11 +113,24 @@
               "minimum": 1,
               "type": "number"
             },
+            "offset": {
+              "description": "Ile wynikow pominac (paginacja, od 0). Nastepna strona: offset + limit. Domyslnie 0.",
+              "minimum": 0,
+              "type": "number"
+            },
             "publisher": {
               "description": "DU = Dziennik Ustaw (ustawy, rozporzadzenia), MP = Monitor Polski (uchwaly Sejmu, postanowienia Prezydenta, obwieszczenia).",
               "enum": [
                 "DU",
                 "MP"
+              ],
+              "type": "string"
+            },
+            "sort": {
+              "description": "'relevance' (domyslnie przy podanym title): akty bazowe na gorze, potem obwieszczenia z tekstem jednolitym, potem pozostale, na koncu nowelizacje ('o zmianie...', 'zmieniajace...'); w grupie obowiazujace i najnowsze najpierw. 'newest': kolejnosc Sejm ELI (najnowsze pozycje najpierw), bez przestawiania.",
+              "enum": [
+                "relevance",
+                "newest"
               ],
               "type": "string"
             },
@@ -99,10 +142,10 @@
               "description": "Typ aktu (po polsku, dokladnie jak w bazie).",
               "enum": [
                 "Ustawa",
-                "RozporzÄ…dzenie",
+                "Rozporządzenie",
                 "Obwieszczenie",
-                "UchwaĹ‚a",
-                "Umowa miÄ™dzynarodowa",
+                "Uchwała",
+                "Umowa międzynarodowa",
                 "Konstytucja",
                 "Postanowienie"
               ],

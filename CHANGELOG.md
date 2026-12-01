@@ -3,6 +3,34 @@
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.0] - 2026-12-01
+
+Repozytorium przeniesione do github.com/pwasniowski/mcp-isap, paczka `@legal-link/mcp-isap`.
+Zmiana kontraktu narzedzi addytywna (nowe parametry i pola) - `tools.lock.json` zaktualizowany.
+
+### Added
+
+- `get_act_text` czyta tekst z PDF, gdy akt nie ma HTML (np. obwieszczenie z tekstem jednolitym ustawy o VAT DU/2026/1263): warstwa tekstowa urzedowego PDF przez `unpdf` (MIT, pdf.js), cache ostatnich 4 PDF w pamieci (tekst urzedowy, nie PII). Pole `text_format` (`html` / `pdf`), `pdf_pages`. Parametr `source` (`auto` / `html` / `pdf`).
+- `get_act_text`: `latest_consolidated: true` - z aktu bazowego przechodzi do NAJNOWSZEGO tekstu jednolitego (pola `requested_eli`, `resolved_to_latest_consolidated`). Domyslnie nadal tekst ogloszony z ostrzezeniem, ktore teraz podaje gotowe wywolanie aktualnego tekstu.
+- `get_act_text`: `amended_after_consolidated_eli` + ostrzezenie, gdy po tekscie jednolitym ogloszono nowelizacje ("Nowelizacje po tekscie jednolitym" z Sejm ELI).
+- `get_act_text`: `search_text` najpierw z wielkoscia liter ("Art. 86." trafia w naglowek, nie w odeslanie "art. 86"), elastyczne odstepy (podzial linii w PDF), `occurrence` = ktore trafienie; `structuredContent.search`.
+- `get_act`: najnowszy tekst jednolity aktu bazowego, nowelizacje po tekscie jednolitym, akt bazowy obwieszczenia.
+- `search_acts`: ranking przy wyszukiwaniu po tytule (`sort: relevance` domyslnie) - akt bazowy, potem teksty jednolite, inne, nowelizacje na koncu; `exclude_amendments`, `offset`, `sort: newest`, `date_from` / `date_to` (data ogloszenia); `structuredContent.pagination`, `act_kinds`.
+- Testy: `test/search-ranking.test.mjs` (E2E), nowe przypadki w `test/get-act-text.mjs` (prawdziwy PDF generowany w fixture), zywy smoke dla rankingu VAT i art. 86 z PDF.
+
+### Fixed
+
+- `search_acts(in_force: true)` wysylal `inForce=true`, ktore Sejm ELI IGNORUJE - zwracal po cichu takze akty uchylone (530 zamiast 179 wynikow dla ustawy o VAT). Teraz `inForce=1`.
+- Enum `type` w `search_acts` mial zepsute kodowanie ("RozporzÄ…dzenie", "UchwaĹ‚a", "Umowa miÄ™dzynarodowa") - model wysylajacy wartosc z enuma dostawal 0 wynikow. Naprawione (tez w INSTRUCTIONS).
+- Jedno ponowienie (nowym polaczeniem) po 502/503/504 i bledzie sieci - Sejm ELI chwilowo oddaje 503 "upstream connect error".
+- stdout chroniony: `console.log` zaleznosci idzie na stderr (stdout = JSON-RPC).
+
+### Changed
+
+- `package.json`: nazwa `@legal-link/mcp-isap`, `repository` / `homepage` / `bugs` -> github.com/pwasniowski/mcp-isap, `mcpName` `io.github.pwasniowski/mcp-isap`, Node >= 20. `server.json`, `glama.json`, `Dockerfile` (build ze zrodla), User-Agent.
+- Workflow `release` tylko recznie (`workflow_dispatch`); bez sekretu `NPM_TOKEN` publikacja npm jest pomijana z komunikatem zamiast konczyc sie bledem.
+- `npm audit fix` (zaleznosci przechodnie SDK): 7 doradztw -> 0.
+
 ## [1.4.2] - 2026-10-13
 
 Aktualizacja zaleznosci (bezpieczenstwo). Bez zmian w kodzie serwera i w kontrakcie narzedzi.

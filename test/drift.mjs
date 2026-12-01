@@ -39,6 +39,8 @@ if (!instructionsMatch) {
         "search_text", "text_version", "consolidated_text_eli", "text_available",
         "has_more", "total_pages", "in_force", "display_address", "error_code",
         "superseded_by_eli", "pdf_urls", "text_format",
+        "amended_after_consolidated_eli", "latest_consolidated", "exclude_amendments",
+        "date_from", "date_to", "requested_eli",
     ]);
     const referenced = new Set();
     for (const m of instructions.matchAll(/`([a-z][a-z0-9_]{3,})`/g)) {

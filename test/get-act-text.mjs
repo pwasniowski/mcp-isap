@@ -67,7 +67,8 @@ await send("initialize", {
 });
 proc.stdin.write(JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }) + "\n");
 
-// --- 1. Brak HTML: blad, nie sukces z proza --------------------------------
+// --- 1. Brak HTML i brak czytelnego PDF: blad, nie sukces z proza ------------
+// (DU/2026/795 ma w fixture metadane bez pliku text.pdf -> 404 na PDF.)
 {
     const r = await call({ eli: "DU/2026/795" });
     check(r?.result?.isError === true,
@@ -148,6 +149,60 @@ proc.stdin.write(JSON.stringify({ jsonrpc: "2.0", method: "notifications/initial
     const r = await call({ eli: "DU/2000/999" });
     check(sc(r).error_code === "text_unavailable_use_pdf",
         "puste 200 na text.html -> text_unavailable_use_pdf", `got ${sc(r).error_code}`);
+}
+
+// --- 7. Tekst jednolity TYLKO w PDF: tresc z PDF, nie blad (zgloszenie 2026-12) ----
+{
+    const r = await call({ eli: "DU/2026/1263", search_text: "Art. 86." });
+    const t = textOf(r);
+    check(!r?.result?.isError, "PDF-only -> sukces z trescia, nie text_unavailable_use_pdf",
+        t.slice(0, 200));
+    check(sc(r).text_format === "pdf", "PDF-only -> text_format=pdf", `got ${sc(r).text_format}`);
+    check(t.includes("Art. 86. 1. W zakresie"), "search_text trafia w art. 86 wyciagniety z PDF");
+    check(sc(r).search?.occurrences === 1 && sc(r).search?.occurrence === 1,
+        "'Art. 86.' trafia w naglowek artykulu, nie w odeslanie 'art. 86.' (wielkosc liter najpierw)",
+        JSON.stringify(sc(r).search));
+    check(sc(r).search?.case_sensitive === true, "search.case_sensitive=true");
+    check(sc(r).text_version === "tekst_jednolity", "PDF obwieszczenia oznaczony jako tekst_jednolity");
+    check((sc(r).amended_after_consolidated_eli ?? []).includes("DU/2026/1446"),
+        "wskazuje nowelizacje ogloszone PO tekscie jednolitym");
+    check(/NIE zawiera: DU\/2026\/1446/.test(t), "ostrzezenie o nowelizacji po tekscie jednolitym jest w tresci");
+}
+
+// --- 8. occurrence + wyszukiwanie bez rozrozniania wielkosci liter --------------
+{
+    const r = await call({ eli: "DU/2026/1263", search_text: "ART. 86.", occurrence: 2 });
+    check(!r?.result?.isError && sc(r).search?.occurrences === 2 && sc(r).search?.occurrence === 2,
+        "fallback bez wielkosci liter liczy oba trafienia i pokazuje drugie",
+        JSON.stringify(sc(r).search));
+}
+
+// --- 9. latest_consolidated: akt bazowy -> najnowszy tekst jednolity ---------
+{
+    const r = await call({ eli: "DU/2004/535", search_text: "Art. 88.", latest_consolidated: true });
+    check(!r?.result?.isError, "latest_consolidated -> sukces", textOf(r).slice(0, 200));
+    check(sc(r).citations?.[0]?.eli === "DU/2026/1263",
+        "latest_consolidated wybiera NAJNOWSZY tekst jednolity (sortowanie, nie kolejnosc z API)",
+        sc(r).citations?.[0]?.eli);
+    check(sc(r).requested_eli === "DU/2004/535", "requested_eli wskazuje akt bazowy");
+    check(textOf(r).includes("Art. 88. 1. Obnizenia"), "zwraca brzmienie art. 88 z tekstu jednolitego");
+}
+
+// --- 10. Bez latest_consolidated akt bazowy dalej uczciwie ostrzega + daje sciezke -------
+{
+    const r = await call({ eli: "DU/2004/535", search_text: "Art. 86." });
+    const t = textOf(r);
+    check(sc(r).text_version === "tekst_ogloszony_istnieje_nowszy_jednolity" && /NIE cytuj/.test(t),
+        "akt bazowy bez flagi: tekst ogloszony + ostrzezenie");
+    check(t.includes('get_act_text(eli="DU/2026/1263"') && sc(r).consolidated_text_eli?.[0] === "DU/2026/1263",
+        "ostrzezenie podaje gotowe wywolanie najnowszego tekstu jednolitego");
+}
+
+// --- 11. source=html na akcie bez HTML -> jawny blad, nie cichy PDF ---------
+{
+    const r = await call({ eli: "DU/2026/1263", source: "html" });
+    check(sc(r).error_code === "text_unavailable_use_pdf", "source=html bez HTML -> text_unavailable_use_pdf",
+        `got ${sc(r).error_code}`);
 }
 
 proc.kill();

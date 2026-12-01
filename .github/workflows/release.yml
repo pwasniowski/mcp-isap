@@ -1,20 +1,27 @@
 name: release
 
-# Publish to npm + MCP Registry on version tag (e.g. `git tag v1.1.1 && git push origin v1.1.1`).
+# Publish to npm + MCP Registry - MANUAL ONLY (Actions -> release -> Run workflow).
 #
-# NPM AUTH — first publish of a brand-new scoped package:
-#   npm trusted publishing (OIDC) is configured in the settings of an ALREADY-EXISTING
-#   package — there is no PyPI-style pending-publisher pre-registration. So the FIRST
-#   release authenticates with a granular automation token (secret NPM_TOKEN) while still
-#   emitting build provenance (id-token: write). After the package exists, configure a
-#   trusted publisher on npmjs.com → package settings and the token can be removed for OIDC.
+# Since 1.5.0 the repository lives at github.com/pwasniowski/mcp-isap and the package is
+# @legal-link/mcp-isap. Releases are not triggered by tags any more, so a pushed tag in a
+# fork / mirror without npm credentials can never produce a red run.
+#
+# NPM AUTH: secret NPM_TOKEN (granular automation token) with provenance (id-token: write).
+# Without NPM_TOKEN the npm publish step is SKIPPED with a notice (gates still run) instead of
+# failing. The MCP Registry publish runs only when explicitly requested.
 # Requires Node >= 22.14.0 and npm CLI >= 11.5.1.
 
 on:
-  push:
-    tags:
-      - "v*"
-  workflow_dispatch: {}   # manual re-run of the MCP Registry publish without bumping the package version
+  workflow_dispatch:
+    inputs:
+      publish_npm:
+        description: "Publish the package to npm (needs secret NPM_TOKEN)"
+        type: boolean
+        default: true
+      publish_registry:
+        description: "Publish server.json to the MCP Registry (after npm)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -22,9 +29,11 @@ permissions:
 
 jobs:
   build-and-publish-npm:
-    if: github.event_name == 'push'   # only on a version tag; skipped on manual dispatch
     runs-on: ubuntu-latest
-    environment: npm
+    outputs:
+      published: ${{ steps.publish.outputs.published }}
+    env:
+      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
     steps:
       - uses: actions/checkout@v4
 
@@ -55,14 +64,23 @@ jobs:
           npm run test:package
 
       - name: Publish to npm (granular token + provenance)
-        run: npm publish --provenance --access public
+        id: publish
+        if: inputs.publish_npm
+        run: |
+          if [ -z "$NPM_TOKEN" ]; then
+            echo "::notice::NPM_TOKEN secret is not set - skipping npm publish (gates passed)."
+            echo "published=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          npm publish --provenance --access public
+          echo "published=true" >> "$GITHUB_OUTPUT"
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
   publish-mcp-registry:
     needs: build-and-publish-npm
-    # run after a successful npm publish, OR standalone on manual dispatch
-    if: always() && (github.event_name == 'workflow_dispatch' || needs.build-and-publish-npm.result == 'success')
+    # only when requested, and only after the gates passed
+    if: inputs.publish_registry && needs.build-and-publish-npm.result == 'success'
     runs-on: ubuntu-latest
     permissions:
       contents: read

@@ -1,11 +1,15 @@
 {
-  "name": "@matematicsolutions/mcp-isap",
-  "version": "1.4.2",
+  "name": "@legal-link/mcp-isap",
+  "version": "1.5.0",
   "description": "MCP server - Polish legislation (Dziennik Ustaw / Monitor Polski) via Sejm ELI API (96k+ acts since 1918)",
-  "mcpName": "io.github.matematicsolutions/mcp-isap",
+  "mcpName": "io.github.pwasniowski/mcp-isap",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/matematicsolutions/mcp-isap.git"
+    "url": "git+https://github.com/pwasniowski/mcp-isap.git"
+  },
+  "homepage": "https://github.com/pwasniowski/mcp-isap#readme",
+  "bugs": {
+    "url": "https://github.com/pwasniowski/mcp-isap/issues"
   },
   "main": "dist/index.js",
   "bin": {
@@ -27,7 +31,7 @@
     "drift": "node test/drift.mjs",
     "test:conformance": "node test/invalid-args.mjs",
     "test:act-text": "node test/get-act-text.mjs",
-    "test:e2e": "node --test test/e2e-atrapa.test.mjs test/odpornosc.test.mjs test/package-gate.test.mjs",
+    "test:e2e": "node --test test/e2e-atrapa.test.mjs test/odpornosc.test.mjs test/package-gate.test.mjs test/search-ranking.test.mjs",
     "test:package": "node test/package-gate.mjs",
     "smoke": "node test/smoke.mjs",
     "test": "npm run drift && npm run test:conformance && npm run test:act-text"
@@ -46,14 +50,15 @@
   "author": "MateMatic / Wieslaw Mazur",
   "license": "MIT",
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.12.0"
+    "@modelcontextprotocol/sdk": "^1.12.0",
+    "unpdf": "^2.2.3"
   },
   "devDependencies": {
-    "typescript": "^5.4.5",
+    "@types/node": "^20.14.0",
     "tsx": "^4.19.3",
-    "@types/node": "^20.14.0"
+    "typescript": "^5.4.5"
   },
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=20.0.0"
   }
 }

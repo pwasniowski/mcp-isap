@@ -76,6 +76,16 @@ try {
         prov(t, "get_act_text", `${ZRODLO}/acts/DU/2018/1000/text.html`);
     }
 
+    // Ranking: ustawa bazowa o VAT na gorze (nie nowelizacje).
+    const vat = await call("search_acts", { title: "o podatku od towarów i usług", limit: 5 });
+    check(!vat.isError && vat.structuredContent?.citations?.[0]?.eli === "DU/2004/535",
+        `search_acts VAT: pierwszy wynik ${vat.structuredContent?.citations?.[0]?.eli} (oczekiwano DU/2004/535)`);
+
+    // Tekst jednolity tylko w PDF -> tresc z PDF przez latest_consolidated.
+    const pdf = await call("get_act_text", { eli: "DU/2004/535", search_text: "Art. 86.", latest_consolidated: true });
+    check(!pdf.isError && pdf.structuredContent?.text_version === "tekst_jednolity" && /Art\. 86\. 1\./.test(tekst(pdf)),
+        `get_act_text VAT art. 86 z najnowszego tekstu jednolitego (${pdf.structuredContent?.citations?.[0]?.eli}, ${pdf.structuredContent?.text_format})`);
+
     const brak = await call("get_act", { eli: "DU/2018/999999" });
     check(
         brak.isError === true && brak.structuredContent?.error_code === "not_found",

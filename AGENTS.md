@@ -6,7 +6,7 @@ An [agents.md](https://agents.md) standard file (Linux Foundation / Agentic AI F
 
 An **MCP (Model Context Protocol)** server for **Polish legislation** - **Dziennik Ustaw (Journal of Laws) + Monitor Polski** from 1918 (96k+ acts) - via the official **Sejm ELI API** (`api.sejm.gov.pl/eli`).
 
-One of the 5 MateMatic Polish-law connectors ([`mcp-saos`](https://github.com/matematicsolutions/mcp-saos), [`mcp-nsa`](https://github.com/matematicsolutions/mcp-nsa), [`mcp-isap`](https://github.com/matematicsolutions/mcp-isap) (this one), [`mcp-krs`](https://github.com/matematicsolutions/mcp-krs), [`mcp-eu-sparql`](https://github.com/matematicsolutions/mcp-eu-sparql)).
+One of the 5 MateMatic Polish-law connectors ([`mcp-saos`](https://github.com/matematicsolutions/mcp-saos), [`mcp-nsa`](https://github.com/matematicsolutions/mcp-nsa), [`mcp-isap`](https://github.com/pwasniowski/mcp-isap) (this one, moved from matematicsolutions/mcp-isap), [`mcp-krs`](https://github.com/matematicsolutions/mcp-krs), [`mcp-eu-sparql`](https://github.com/matematicsolutions/mcp-eu-sparql)).
 
 ## MateMatic context (HARD CONSTRAINTS)
 
@@ -21,9 +21,9 @@ The repo is maintained by [MateMatic Solutions](https://matematicsolutions.com).
 
 | Tool | Key parameters | Returns |
 |---|---|---|
-| `search_acts` | `title?`, `year?`, `publisher?` (DU/MP), `type?`, `in_force?`, `limit?` | list of acts + citations |
-| `get_act` | `eli` (ELI identifier) | act metadata + links to texts |
-| `get_act_text` | `eli`, `page?` (1-based), `search_text?` | one 5000-character page of the act text, or the fragment around `search_text` |
+| `search_acts` | `title?`, `year?`, `publisher?` (DU/MP), `type?`, `in_force?`, `date_from?`, `date_to?`, `sort?`, `exclude_amendments?`, `limit?`, `offset?` | ranked list of acts (base act > consolidated texts > other > amendments) + citations |
+| `get_act` | `eli` (ELI identifier) | act metadata + links to texts + newest consolidated text |
+| `get_act_text` | `eli`, `page?` (1-based), `search_text?`, `occurrence?`, `latest_consolidated?`, `source?` | one 5000-character page of the act text (HTML or PDF text layer), or the fragment around `search_text` |
 
 Full description: `src/index.ts` + `README.md`.
 
@@ -40,8 +40,12 @@ force lives in the newest consolidated-text announcement (`obwieszczenie`).
 block in the content. **Do not remove either signal**: without them the tool hands back
 repealed wording that looks current.
 
-Acts served only as PDF return `isError` with `text_unavailable_use_pdf`. That is not the
-text of the provision - never present it as one.
+Acts served only as PDF (e.g. newer consolidated texts such as `DU/2026/1263`) are read from
+the text layer of the official PDF (`unpdf`, `text_format: "pdf"`). `latest_consolidated: true`
+jumps from a base act to its newest consolidated text; `amended_after_consolidated_eli` lists
+amendments published after that consolidated text. Only when neither HTML nor a readable PDF
+exists does the tool return `isError` with `text_unavailable_use_pdf` - that is not the text of
+the provision, never present it as one.
 
 ## Build and test
 
@@ -85,4 +89,4 @@ The [AGENTS.md](https://agents.md) standard. For Claude Code, additionally the [
 
 **MIT** - see [LICENSE](./LICENSE).
 
-Citation: *MateMatic Solutions (2026), mcp-isap - MCP server for Polish legislation (Sejm ELI / ISAP), https://github.com/matematicsolutions/mcp-isap, MIT.*
+Citation: *MateMatic Solutions (2026), mcp-isap - MCP server for Polish legislation (Sejm ELI / ISAP), https://github.com/pwasniowski/mcp-isap (originally matematicsolutions/mcp-isap), MIT.*
