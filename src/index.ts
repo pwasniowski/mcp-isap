@@ -15,6 +15,7 @@
 // Razem z mcp-saos (powszechne) + mcp-nsa (administracyjne) + mcp-eu-sparql (UE)
 // dopina pelna triade prawa polskiego dla Patrona.
 
+import "./iterator-polyfill.js";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import {

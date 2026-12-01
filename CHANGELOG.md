@@ -5,6 +5,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 
 ## [1.5.0] - 2026-12-01
 
+### Naprawione (Node 20)
+- Ekstrakcja tekstu z PDF dzialala tylko na Node 22+: pdf.js (w `unpdf`) wymaga globalnego
+  `Iterator` (ES2025 Iterator helpers). Dodano `src/iterator-polyfill.ts` - aktywny tylko gdy
+  srodowisko nie ma `Iterator` (Node 20). CI i live-check sprawdzaja teraz Node 20 i 22.
+
 Repozytorium przeniesione do github.com/pwasniowski/mcp-isap, paczka `@legal-link/mcp-isap`.
 Zmiana kontraktu narzedzi addytywna (nowe parametry i pola) - `tools.lock.json` zaktualizowany.
 
