@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.pwasniowski/mcp-isap",
   "description": "MCP server for Polish legislation (Dziennik Ustaw / Monitor Polski) via Sejm ELI API.",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "repository": {
     "url": "https://github.com/pwasniowski/mcp-isap",
     "source": "github"
@@ -12,7 +12,7 @@
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "@legal-link/mcp-isap",
-      "version": "1.5.0",
+      "version": "1.5.1",
       "runtimeHint": "npx",
       "transport": {
         "type": "stdio"
