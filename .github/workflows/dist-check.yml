@@ -1,0 +1,25 @@
+name: dist-check
+
+# dist/ jest commitowany (instalacja bez kompilacji: npm install -g <tarball z GitHuba>).
+# Ten workflow pilnuje, zeby dist/ zawsze odpowiadal src/. Jesli pada: npm run build i commit dist/.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  dist:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm ci
+      - run: npm run build
+      - name: dist/ zgodny z src/
+        run: git diff --exit-code --stat -- dist || (echo "::error title=dist-check::dist/ nieaktualny - uruchom npm run build i zacommituj dist/" && exit 1)
